@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>qrgenerator</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 16px; font-family: system-ui, sans-serif; background: #f2f4f7; color: #17202e; }
+  main { max-width: 880px; margin: auto; }
+  h1 { margin: 0 0 16px; }
+  .grid { display: grid; grid-template-columns: 1fr 340px; gap: 16px; align-items: start; }
+  form, .preview { background: #fff; padding: 20px; border-radius: 12px; border: 1px solid #dde2ea; }
+  label { display: block; margin-bottom: 12px; font-size: 14px; font-weight: 600; }
+  input, select, textarea { display: block; width: 100%; margin-top: 4px; padding: 8px; font: inherit; border: 1px solid #c5ccd8; border-radius: 6px; }
+  input[type=color] { height: 40px; padding: 2px; }
+  input[type=checkbox] { display: inline; width: auto; }
+  fieldset { border: 0; padding: 0; margin: 0; }
+  fieldset[hidden] { display: none; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  button, .download { display: inline-block; padding: 10px 16px; border: 0; border-radius: 6px; background: #1f5eff; color: #fff; font: inherit; text-decoration: none; cursor: pointer; }
+  .preview { text-align: center; }
+  .preview img { max-width: 100%; margin-bottom: 12px; }
+  #error { color: #b3261e; }
+  [hidden] { display: none !important; }
+  @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>qrgenerator</h1>
+  <div class="grid">
+    <form id="form">
+      <label>QR type
+        <select name="type" id="type">
+          <option value="text">Text</option>
+          <option value="url">Website URL</option>
+          <option value="wifi">Wi-Fi</option>
+          <option value="vcard">Contact (vCard)</option>
+        </select>
+      </label>
+
+      <fieldset data-type="text">
+        <label>Text <textarea name="text" rows="4"></textarea></label>
+      </fieldset>
+      <fieldset data-type="url" hidden disabled>
+        <label>URL <input name="url" placeholder="example.com"></label>
+      </fieldset>
+      <fieldset data-type="wifi" hidden disabled>
+        <label>Wi-Fi name (SSID) <input name="ssid"></label>
+        <label>Password <input name="password" type="password"></label>
+        <label>Security
+          <select name="security">
+            <option value="WPA">WPA / WPA2 / WPA3</option>
+            <option value="WEP">WEP</option>
+            <option value="nopass">No password</option>
+          </select>
+        </label>
+        <label><input type="checkbox" name="hidden"> Hidden network</label>
+      </fieldset>
+      <fieldset data-type="vcard" hidden disabled>
+        <div class="row">
+          <label>First name <input name="first_name"></label>
+          <label>Last name <input name="last_name"></label>
+          <label>Phone <input name="phone" type="tel"></label>
+          <label>Email <input name="email" type="email"></label>
+          <label>Company <input name="organization"></label>
+          <label>Job title <input name="title"></label>
+        </div>
+        <label>Website <input name="website"></label>
+        <label>Address <input name="address"></label>
+      </fieldset>
+
+      <div class="row">
+        <label>QR color <input type="color" name="fill" value="#000000"></label>
+        <label>Background <input type="color" name="back" value="#ffffff"></label>
+        <label>Border (boxes) <input type="number" name="border" value="4" min="0" max="20" required></label>
+        <label>Error correction
+          <select name="error">
+            <option value="L">L (7%)</option>
+            <option value="M" selected>M (15%)</option>
+            <option value="Q">Q (25%)</option>
+            <option value="H">H (30%)</option>
+          </select>
+        </label>
+      </div>
+      <button type="submit">Generate QR</button>
+    </form>
+
+    <section class="preview">
+      <p id="hint">QR yahan dikhega.</p>
+      <p id="error" role="alert"></p>
+      <div id="result" hidden>
+        <img id="image" alt="Generated QR code">
+        <div>
+          <a class="download" id="png" download="qrcode.png">Save PNG</a>
+          <a class="download" id="jpeg" download="qrcode.jpg">Save JPEG</a>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+
+$("type").addEventListener("change", () => {
+  document.querySelectorAll("fieldset").forEach(f => {
+    f.hidden = f.disabled = f.dataset.type !== $("type").value;
+  });
+});
+
+// Form badalte hi purana QR hata do, taaki galat file save na ho
+$("form").addEventListener("input", () => {
+  $("result").hidden = true;
+  $("hint").hidden = false;
+});
+
+$("form").addEventListener("submit", async event => {
+  event.preventDefault();
+  $("error").textContent = "";
+  $("result").hidden = true;
+  try {
+    const response = await fetch("/generate", { method: "POST", body: new FormData($("form")) });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error);
+    $("image").src = $("png").href = data.png;
+    $("jpeg").href = data.jpeg;
+    $("result").hidden = false;
+    $("hint").hidden = true;
+  } catch (err) {
+    $("error").textContent = err.message;
+  }
+});
+</script>
+</body>
+</html>
